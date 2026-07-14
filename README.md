@@ -1,5 +1,7 @@
 # Gifme
 
+<img width="640" height="360" alt="latest" src="https://github.com/user-attachments/assets/467f6aba-bd62-4a82-83e8-d9bd57893143" />
+
 Gifme is a small native macOS camera-to-GIF utility. Use a global keyboard shortcut from any app, then paste the finished looping GIF directly from the clipboard.
 
 ## Features
