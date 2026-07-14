@@ -70,6 +70,14 @@ struct ContentView: View {
                 ProgressView()
                     .controlSize(.large)
                     .tint(.white)
+            } else if !model.isRecording {
+                VStack(spacing: 8) {
+                    Image(systemName: "video.slash.fill")
+                        .font(.system(size: 24, weight: .medium))
+                    Text("Camera is off until you record")
+                        .font(.callout.weight(.medium))
+                }
+                .foregroundStyle(.white.opacity(0.82))
             }
 
             if model.isRecording {

@@ -77,62 +77,13 @@ final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    func configure(cameraID: String, completion: @escaping (Result<Void, Error>) -> Void) {
-        sessionQueue.async { [weak self] in
+    func startRecording(completion: @escaping (Result<Void, Error>) -> Void) {
+        let startedAt = ProcessInfo.processInfo.systemUptime
+
+        videoQueue.async { [weak self] in
             guard let self else { return }
-            guard let device = Self.discoveredDevices().first(where: { $0.uniqueID == cameraID }) else {
-                DispatchQueue.main.async {
-                    completion(.failure(CameraCaptureError.cameraUnavailable))
-                }
-                return
-            }
-
             do {
-                let input = try AVCaptureDeviceInput(device: device)
-
-                self.session.beginConfiguration()
-                do {
-                    self.session.inputs.forEach(self.session.removeInput)
-                    guard self.session.canAddInput(input) else {
-                        throw CameraCaptureError.cannotUseCamera
-                    }
-                    self.session.addInput(input)
-
-                    if self.session.outputs.isEmpty {
-                        self.videoOutput.videoSettings = [
-                            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-                        ]
-                        self.videoOutput.alwaysDiscardsLateVideoFrames = true
-                        self.videoOutput.setSampleBufferDelegate(self, queue: self.videoQueue)
-
-                        guard self.session.canAddOutput(self.videoOutput) else {
-                            throw CameraCaptureError.cannotAddVideoOutput
-                        }
-                        self.session.addOutput(self.videoOutput)
-                    }
-
-                    if self.session.canSetSessionPreset(.high) {
-                        self.session.sessionPreset = .high
-                    }
-
-                    if let connection = self.videoOutput.connection(with: .video),
-                       connection.isVideoMirroringSupported {
-                        connection.automaticallyAdjustsVideoMirroring = false
-                        connection.isVideoMirrored = true
-                    }
-                    self.session.commitConfiguration()
-                } catch {
-                    self.session.commitConfiguration()
-                    throw error
-                }
-
-                if !self.session.isRunning {
-                    self.session.startRunning()
-                }
-                guard self.session.isRunning else {
-                    throw CameraCaptureError.cannotUseCamera
-                }
-
+                try self.beginFrameCapture(startedAt: startedAt)
                 DispatchQueue.main.async {
                     completion(.success(()))
                 }
@@ -144,36 +95,40 @@ final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         }
     }
 
-    func startRecording(completion: @escaping (Result<Void, Error>) -> Void) {
+    func startRecording(
+        cameraID: String,
+        completion: @escaping (Result<Void, Error>) -> Void
+    ) {
         let startedAt = ProcessInfo.processInfo.systemUptime
 
-        videoQueue.async { [weak self] in
+        sessionQueue.async { [weak self] in
             guard let self else { return }
-            guard self.recordingDirectory == nil else {
-                DispatchQueue.main.async {
-                    completion(.failure(CameraCaptureError.recordingAlreadyInProgress))
-                }
-                return
-            }
 
             do {
-                let directory = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("Gifme-\(UUID().uuidString)", isDirectory: true)
-                try FileManager.default.createDirectory(
-                    at: directory,
-                    withIntermediateDirectories: true
-                )
+                var setupError: Error?
+                self.videoQueue.sync {
+                    do {
+                        try self.beginFrameCapture(startedAt: startedAt)
+                    } catch {
+                        setupError = error
+                    }
+                }
+                if let setupError {
+                    throw setupError
+                }
 
-                self.recordingDirectory = directory
-                self.recordingStartedAt = startedAt
-                self.capturedFrames = []
-                self.lastSampleTimestamp = nil
-                self.frameStorageError = nil
+                try self.configureSession(cameraID: cameraID)
+                self.session.startRunning()
+                guard self.session.isRunning else {
+                    throw CameraCaptureError.cannotUseCamera
+                }
 
                 DispatchQueue.main.async {
                     completion(.success(()))
                 }
             } catch {
+                self.releaseSession()
+                self.discardRecording()
                 DispatchQueue.main.async {
                     completion(.failure(error))
                 }
@@ -183,6 +138,7 @@ final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
 
     func stopRecording(completion: @escaping (Result<GIFResult, Error>) -> Void) {
         let stoppedAt = ProcessInfo.processInfo.systemUptime
+        stopSession()
 
         videoQueue.async { [weak self] in
             guard let self else { return }
@@ -278,10 +234,94 @@ final class CameraCapture: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     }
 
     func stopSession() {
-        let session = session
-        sessionQueue.async {
-            guard session.isRunning else { return }
+        sessionQueue.async { [weak self] in
+            self?.releaseSession()
+        }
+    }
+
+    private func configureSession(cameraID: String) throws {
+        guard let device = Self.discoveredDevices().first(where: { $0.uniqueID == cameraID }) else {
+            throw CameraCaptureError.cameraUnavailable
+        }
+        let input = try AVCaptureDeviceInput(device: device)
+
+        session.beginConfiguration()
+        do {
+            session.inputs.forEach(session.removeInput)
+            guard session.canAddInput(input) else {
+                throw CameraCaptureError.cannotUseCamera
+            }
+            session.addInput(input)
+
+            if session.outputs.isEmpty {
+                videoOutput.videoSettings = [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+                ]
+                videoOutput.alwaysDiscardsLateVideoFrames = true
+                videoOutput.setSampleBufferDelegate(self, queue: videoQueue)
+
+                guard session.canAddOutput(videoOutput) else {
+                    throw CameraCaptureError.cannotAddVideoOutput
+                }
+                session.addOutput(videoOutput)
+            }
+
+            if session.canSetSessionPreset(.high) {
+                session.sessionPreset = .high
+            }
+
+            if let connection = videoOutput.connection(with: .video),
+               connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = true
+            }
+            session.commitConfiguration()
+        } catch {
+            session.commitConfiguration()
+            throw error
+        }
+    }
+
+    private func beginFrameCapture(startedAt: TimeInterval) throws {
+        guard recordingDirectory == nil else {
+            throw CameraCaptureError.recordingAlreadyInProgress
+        }
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Gifme-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+
+        recordingDirectory = directory
+        recordingStartedAt = startedAt
+        capturedFrames = []
+        lastSampleTimestamp = nil
+        frameStorageError = nil
+    }
+
+    private func releaseSession() {
+        if session.isRunning {
             session.stopRunning()
+        }
+        session.beginConfiguration()
+        session.inputs.forEach(session.removeInput)
+        session.outputs.forEach(session.removeOutput)
+        session.commitConfiguration()
+    }
+
+    private func discardRecording() {
+        videoQueue.async { [weak self] in
+            guard let self else { return }
+            if let directory = self.recordingDirectory {
+                try? FileManager.default.removeItem(at: directory)
+            }
+            self.recordingDirectory = nil
+            self.recordingStartedAt = nil
+            self.capturedFrames = []
+            self.lastSampleTimestamp = nil
+            self.frameStorageError = nil
         }
     }
 

@@ -5,6 +5,14 @@ import XCTest
 @testable import Gifme
 
 final class CameraCaptureTests: XCTestCase {
+    func testCameraSessionIsDetachedWhileIdle() {
+        let capture = CameraCapture()
+
+        XCTAssertFalse(capture.session.isRunning)
+        XCTAssertTrue(capture.session.inputs.isEmpty)
+        XCTAssertTrue(capture.session.outputs.isEmpty)
+    }
+
     func testFunctionKeyHIDUsageMapping() throws {
         let data = Data(#"{"keyCode":107,"modifiers":0,"keyName":"F14"}"#.utf8)
         let hotkey = try JSONDecoder().decode(Hotkey.self, from: data)

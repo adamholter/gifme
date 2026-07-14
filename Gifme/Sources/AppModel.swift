@@ -32,8 +32,6 @@ final class AppModel: ObservableObject {
     private var localKeyMonitor: Any?
     private var observers: [NSObjectProtocol] = []
     private var hasStarted = false
-    private var cameraConfigurationGeneration = 0
-    private var hasDeferredCameraConfiguration = false
     private var lastGIFFrameCount = 0
     private var lastGIFDuration: TimeInterval = 0
     private var currentPressStartedAt: TimeInterval?
@@ -192,7 +190,6 @@ final class AppModel: ObservableObject {
     }
 
     func refreshCameras() {
-        let previousCameraID = selectedCameraID
         cameras = CameraCapture.availableCameras()
 
         if !cameras.contains(where: { $0.id == selectedCameraID }) {
@@ -202,19 +199,7 @@ final class AppModel: ObservableObject {
             }
         }
 
-        let selectionChanged = selectedCameraID != previousCameraID
-        if selectionChanged {
-            cameraIsReady = false
-        }
-
-        if hasStarted,
-           cameraAuthorization == .authorized,
-           !selectedCameraID.isEmpty,
-           selectionChanged || !cameraIsReady {
-            configureSelectedCamera()
-        } else if cameras.isEmpty {
-            cameraIsReady = false
-        }
+        cameraIsReady = cameraAuthorization == .authorized && !selectedCameraID.isEmpty
     }
 
     func selectCamera(_ cameraID: String) {
@@ -222,7 +207,8 @@ final class AppModel: ObservableObject {
         selectedCameraID = cameraID
         defaults.set(cameraID, forKey: DefaultsKey.cameraID)
         activity = .idle
-        configureSelectedCamera()
+        cameraIsReady = cameraAuthorization == .authorized
+        cameraCapture.stopSession()
     }
 
     func setShowInDock(_ isVisible: Bool) {
@@ -250,7 +236,7 @@ final class AppModel: ObservableObject {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             refreshPermissions()
-            configureSelectedCamera()
+            refreshCameras()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { [weak self] _ in
                 Task { @MainActor in
@@ -316,40 +302,6 @@ final class AppModel: ObservableObject {
             )
         } catch {
             activity = .failed(error.localizedDescription)
-        }
-    }
-
-    private func configureSelectedCamera() {
-        guard cameraAuthorization == .authorized, !selectedCameraID.isEmpty else {
-            cameraIsReady = false
-            hasDeferredCameraConfiguration = false
-            return
-        }
-        guard !controlsAreDisabled else {
-            cameraIsReady = false
-            hasDeferredCameraConfiguration = true
-            return
-        }
-
-        hasDeferredCameraConfiguration = false
-        cameraIsReady = false
-        cameraConfigurationGeneration += 1
-        let generation = cameraConfigurationGeneration
-        let cameraID = selectedCameraID
-
-        cameraCapture.configure(cameraID: cameraID) { [weak self] result in
-            guard let self else { return }
-            guard generation == self.cameraConfigurationGeneration,
-                  cameraID == self.selectedCameraID else {
-                return
-            }
-            switch result {
-            case .success:
-                self.cameraIsReady = true
-            case let .failure(error):
-                self.cameraIsReady = false
-                self.activity = .failed(error.localizedDescription)
-            }
         }
     }
 
@@ -438,13 +390,12 @@ final class AppModel: ObservableObject {
 
         activity = .recording
         recordingStartedAt = Date()
-        cameraCapture.startRecording { [weak self] result in
+        cameraCapture.startRecording(cameraID: selectedCameraID) { [weak self] result in
             guard let self else { return }
             if case let .failure(error) = result {
                 self.resetShortcutGesture()
                 self.recordingStartedAt = nil
                 self.activity = .failed(error.localizedDescription)
-                self.runDeferredCameraConfiguration()
             }
         }
     }
@@ -474,7 +425,6 @@ final class AppModel: ObservableObject {
             case let .failure(error):
                 self.activity = .failed(error.localizedDescription)
             }
-            self.runDeferredCameraConfiguration()
         }
     }
 
@@ -488,11 +438,6 @@ final class AppModel: ObservableObject {
         cancelPendingTap()
         currentPressStartedAt = nil
         isLatchedRecording = false
-    }
-
-    private func runDeferredCameraConfiguration() {
-        guard hasDeferredCameraConfiguration else { return }
-        configureSelectedCamera()
     }
 
     private func refreshPermissions() {
