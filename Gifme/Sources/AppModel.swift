@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var hotkey: Hotkey?
     @Published private(set) var isLearningHotkey = false
     @Published private(set) var isWaitingForSecondTap = false
+    @Published private(set) var showInDock = true
     @Published private(set) var cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
     @Published private(set) var hasInputAccess = CGPreflightListenEventAccess()
     @Published private(set) var cameraIsReady = false
@@ -39,12 +40,14 @@ final class AppModel: ObservableObject {
     private var pendingTapStartedAt: TimeInterval?
     private var tapSequence = 0
     private var isLatchedRecording = false
+    private var handledInitialWindow = false
 
     private static let holdThreshold: TimeInterval = 0.2
 
     private enum DefaultsKey {
         static let cameraID = "selectedCameraID"
         static let hotkey = "hotkey"
+        static let showInDock = "showInDock"
     }
 
     init() {
@@ -52,6 +55,11 @@ final class AppModel: ObservableObject {
         if let data = defaults.data(forKey: DefaultsKey.hotkey) {
             hotkey = try? JSONDecoder().decode(Hotkey.self, from: data)
         }
+        if defaults.object(forKey: DefaultsKey.showInDock) != nil {
+            showInDock = defaults.bool(forKey: DefaultsKey.showInDock)
+        }
+
+        NSApplication.shared.setActivationPolicy(showInDock ? .regular : .accessory)
 
         hotkeyMonitor.hotkey = hotkey
         hotkeyMonitor.onKeyDown = { [weak self] in
@@ -215,6 +223,27 @@ final class AppModel: ObservableObject {
         defaults.set(cameraID, forKey: DefaultsKey.cameraID)
         activity = .idle
         configureSelectedCamera()
+    }
+
+    func setShowInDock(_ isVisible: Bool) {
+        guard isVisible != showInDock else { return }
+        showInDock = isVisible
+        defaults.set(isVisible, forKey: DefaultsKey.showInDock)
+        NSApplication.shared.setActivationPolicy(isVisible ? .regular : .accessory)
+
+        if isVisible {
+            NSApplication.shared.activate(ignoringOtherApps: true)
+        }
+    }
+
+    func shouldDismissInitialWindow() -> Bool {
+        guard !handledInitialWindow else { return false }
+        handledInitialWindow = true
+        return !showInDock
+    }
+
+    func prepareToOpenWindow() {
+        handledInitialWindow = true
     }
 
     func requestCameraAccess() {

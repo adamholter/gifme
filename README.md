@@ -12,11 +12,12 @@ Gifme is a small native macOS camera-to-GIF utility. Use a global keyboard short
 - Speeds every GIF up 2x and scales it to a maximum dimension of 640 pixels.
 - Copies both GIF data and a file reference for broad paste compatibility.
 - Includes a raw HID fallback for F13-F24 keys on the Work Louder Creator Micro 2.
+- Runs from the menu bar with an optional Dock icon.
 - Runs natively on Apple Silicon and Intel Macs.
 
 ## Install
 
-1. Download `Gifme-1.0.0.dmg` from [Releases](https://github.com/R44VC0RP/gifme/releases/latest).
+1. Download the latest DMG from [Releases](https://github.com/R44VC0RP/gifme/releases/latest).
 2. Open the DMG and drag Gifme to Applications.
 3. Allow Camera access when prompted.
 4. Set a shortcut, such as F14 or F24.
@@ -55,5 +56,5 @@ xcrun swiftc Tools/hid-key-monitor.swift -o .build/hid-key-monitor -framework IO
 `scripts/package-release.sh` creates a universal Developer ID-signed DMG. Set `NOTARY_PROFILE` to a `notarytool` Keychain profile to notarize and staple both the app and DMG.
 
 ```sh
-NOTARY_PROFILE=your-profile scripts/package-release.sh 1.0.0
+NOTARY_PROFILE=your-profile scripts/package-release.sh 1.1.0
 ```

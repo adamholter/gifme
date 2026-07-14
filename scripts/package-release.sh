@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-1.0.0}"
+VERSION="${1:-1.1.0}"
 SIGNING_IDENTITY="${SIGNING_IDENTITY:-Developer ID Application: Ryan Vogel (9G68SMNHEU)}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 DERIVED_DATA="$ROOT/.build/release"
@@ -77,7 +77,11 @@ if [[ -n "$NOTARY_PROFILE" ]]; then
     spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
 fi
 
-shasum -a 256 "$DMG" > "$DMG.sha256"
+DMG_NAME="$(basename "$DMG")"
+(
+    cd "$DIST_DIR"
+    shasum -a 256 "$DMG_NAME" > "$DMG_NAME.sha256"
+)
 
 echo "Created: $DMG"
 cat "$DMG.sha256"
