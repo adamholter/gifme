@@ -1,0 +1,43 @@
+name: Gifme
+options:
+  bundleIdPrefix: dev.vogel
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0.0
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  Gifme:
+    type: application
+    platform: macOS
+    sources:
+      - path: Gifme/Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.vogel.gifme
+        PRODUCT_NAME: Gifme
+        INFOPLIST_FILE: Gifme/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Gifme/Resources/Gifme.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_APP_SANDBOX: NO
+        COMBINE_HIDPI_IMAGES: YES
+    scheme:
+      gatherCoverageData: false
+      testTargets:
+        - GifmeTests
+  GifmeTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: GifmeTests
+    dependencies:
+      - target: Gifme
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
