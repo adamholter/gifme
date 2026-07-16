@@ -6,6 +6,7 @@ enum AppActivity: Equatable {
     case idle
     case recording
     case encoding
+    case editing
     case copied(bytes: Int, frames: Int, duration: TimeInterval)
     case failed(String)
 }
@@ -24,6 +25,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var activity: AppActivity = .idle
     @Published private(set) var recordingStartedAt: Date?
     @Published private(set) var lastGIFData: Data?
+    @Published private(set) var editWindowExpiresAt: Date?
 
     let cameraCapture = CameraCapture()
 
@@ -40,7 +42,26 @@ final class AppModel: ObservableObject {
     private var isLatchedRecording = false
     private var handledInitialWindow = false
 
+    private lazy var gifEditorPanel = GIFEditorPanelController(
+        onEditedGIF: { [weak self] gif in
+            self?.acceptEditedGIF(gif)
+        },
+        onProcessingChanged: { [weak self] isProcessing in
+            guard let self else { return }
+            if isProcessing {
+                self.activity = .editing
+            }
+        },
+        onInputCaptureChanged: { [weak self] isCapturingInput in
+            self?.hotkeyMonitor.isPaused = isCapturingInput
+        },
+        onFailure: { [weak self] message in
+            self?.activity = .failed(message)
+        }
+    )
+
     private static let holdThreshold: TimeInterval = 0.2
+    private static let editWindowDuration: TimeInterval = 10
 
     private enum DefaultsKey {
         static let cameraID = "selectedCameraID"
@@ -65,6 +86,9 @@ final class AppModel: ObservableObject {
         }
         hotkeyMonitor.onKeyUp = { [weak self] in
             self?.shortcutReleased()
+        }
+        hotkeyMonitor.onEditRequested = { [weak self] in
+            self?.requestEditLastGIF() ?? false
         }
 
         let center = NotificationCenter.default
@@ -105,8 +129,12 @@ final class AppModel: ObservableObject {
         activity == .encoding
     }
 
+    var isEditing: Bool {
+        activity == .editing
+    }
+
     var controlsAreDisabled: Bool {
-        isRecording || isEncoding
+        isRecording || isEncoding || isEditing
     }
 
     var cameraAccessDenied: Bool {
@@ -119,6 +147,8 @@ final class AppModel: ObservableObject {
             return isWaitingForSecondTap ? "Tap again for hands-free" : "Recording"
         case .encoding:
             return "Finishing GIF"
+        case .editing:
+            return "Codex is editing GIF"
         case .copied:
             return "Copied to clipboard"
         case let .failed(message):
@@ -146,9 +176,12 @@ final class AppModel: ObservableObject {
             return "Release \(hotkey?.displayName ?? "the shortcut") to finish"
         case .encoding:
             return "Encoding the last frame and updating the clipboard"
+        case .editing:
+            return "GPT-5.6 Sol · low reasoning · Fast Mode"
         case let .copied(bytes, frames, duration):
             let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-            return "\(frames) frames · \(duration.formatted(.number.precision(.fractionLength(1))))s · \(size)"
+            let detail = "\(frames) frames · \(duration.formatted(.number.precision(.fractionLength(1))))s · \(size)"
+            return editWindowExpiresAt == nil ? detail : "\(detail) · press + to edit"
         case .failed:
             return "Check the controls above, then try again"
         case .idle:
@@ -305,6 +338,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    @discardableResult
+    private func requestEditLastGIF() -> Bool {
+        guard !isRecording,
+              !isEncoding,
+              !isEditing,
+              let lastGIFData,
+              let editWindowExpiresAt,
+              Date() <= editWindowExpiresAt else {
+            return false
+        }
+        gifEditorPanel.presentPrompt(sourceData: lastGIFData)
+        return true
+    }
+
     private func setHotkey(_ hotkey: Hotkey) {
         resetShortcutGesture()
         removeLocalKeyMonitor()
@@ -332,7 +379,7 @@ final class AppModel: ObservableObject {
             finishRecording()
             return
         }
-        guard !isEncoding else { return }
+        guard !isEncoding, !isEditing else { return }
 
         if let pendingTapStartedAt,
            now - pendingTapStartedAt <= NSEvent.doubleClickInterval {
@@ -388,6 +435,7 @@ final class AppModel: ObservableObject {
         }
         guard !isEncoding, !isRecording else { return }
 
+        editWindowExpiresAt = nil
         activity = .recording
         recordingStartedAt = Date()
         cameraCapture.startRecording(cameraID: selectedCameraID) { [weak self] result in
@@ -414,6 +462,7 @@ final class AppModel: ObservableObject {
                     self.lastGIFData = gif.data
                     self.lastGIFFrameCount = gif.frameCount
                     self.lastGIFDuration = gif.duration
+                    self.openEditWindow()
                     self.activity = .copied(
                         bytes: gif.data.count,
                         frames: gif.frameCount,
@@ -425,6 +474,32 @@ final class AppModel: ObservableObject {
             case let .failure(error):
                 self.activity = .failed(error.localizedDescription)
             }
+        }
+    }
+
+    private func acceptEditedGIF(_ gif: EditedGIF) {
+        do {
+            try copyToPasteboard(gif.data)
+            lastGIFData = gif.data
+            lastGIFFrameCount = gif.frameCount
+            lastGIFDuration = gif.duration
+            editWindowExpiresAt = nil
+            activity = .copied(
+                bytes: gif.data.count,
+                frames: gif.frameCount,
+                duration: gif.duration
+            )
+        } catch {
+            activity = .failed(error.localizedDescription)
+        }
+    }
+
+    private func openEditWindow() {
+        let expiration = Date().addingTimeInterval(Self.editWindowDuration)
+        editWindowExpiresAt = expiration
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.editWindowDuration) { [weak self] in
+            guard self?.editWindowExpiresAt == expiration else { return }
+            self?.editWindowExpiresAt = nil
         }
     }
 

@@ -6,6 +6,7 @@ final class HotkeyMonitor {
     var hotkey: Hotkey?
     var onKeyDown: (() -> Void)?
     var onKeyUp: (() -> Void)?
+    var onEditRequested: (() -> Bool)?
     var isPaused = false {
         didSet {
             if isPaused {
@@ -91,11 +92,25 @@ final class HotkeyMonitor {
             return Unmanaged.passUnretained(event)
         }
 
-        guard !isPaused, let hotkey else {
+        guard !isPaused else {
             return Unmanaged.passUnretained(event)
         }
 
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+
+        if type == .keyDown {
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            let characters = NSEvent(cgEvent: event)?.characters
+            if !isRepeat,
+               Self.isEditShortcut(keyCode: keyCode, eventFlags: event.flags, characters: characters),
+               onEditRequested?() == true {
+                return Unmanaged.passUnretained(event)
+            }
+        }
+
+        guard let hotkey else {
+            return Unmanaged.passUnretained(event)
+        }
 
         switch type {
         case .keyDown:
@@ -129,6 +144,18 @@ final class HotkeyMonitor {
         }
 
         return Unmanaged.passUnretained(event)
+    }
+
+    static func isEditShortcut(
+        keyCode: UInt16,
+        eventFlags: CGEventFlags,
+        characters: String?
+    ) -> Bool {
+        if keyCode == 69 { return true } // Numeric keypad +
+        if characters == "+" { return true }
+
+        let modifiers = NSEvent.ModifierFlags(rawValue: UInt(eventFlags.rawValue))
+        return keyCode == 24 && modifiers.contains(.shift) // + on US keyboard layout
     }
 
     fileprivate func handleHIDValue(_ value: IOHIDValue) {

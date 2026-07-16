@@ -300,7 +300,7 @@ struct ContentView: View {
 
             Spacer()
 
-            if model.lastGIFData != nil && !model.isRecording && !model.isEncoding {
+            if model.lastGIFData != nil && !model.controlsAreDisabled {
                 Button("Copy Again") {
                     model.copyLastGIFAgain()
                 }
@@ -318,6 +318,7 @@ struct ContentView: View {
     private var statusLabel: String {
         if model.isRecording { return "Recording" }
         if model.isEncoding { return "Encoding" }
+        if model.isEditing { return "Editing" }
         if case .copied = model.activity { return "Copied" }
         if case .failed = model.activity { return "Needs attention" }
         return model.cameraIsReady && model.hotkey != nil && model.hasInputAccess ? "Ready" : "Setup"
@@ -327,6 +328,7 @@ struct ContentView: View {
         switch model.activity {
         case .recording: return "record.circle.fill"
         case .encoding: return "wand.and.stars"
+        case .editing: return "sparkles"
         case .copied: return "checkmark"
         case .failed: return "exclamationmark"
         case .idle: return model.cameraIsReady && model.hotkey != nil && model.hasInputAccess ? "checkmark" : "slider.horizontal.3"
@@ -337,6 +339,7 @@ struct ContentView: View {
         switch model.activity {
         case .recording: return .red
         case .encoding: return .blue
+        case .editing: return .purple
         case .copied: return .green
         case .failed: return .orange
         case .idle: return model.cameraIsReady && model.hotkey != nil && model.hasInputAccess ? .green : .secondary

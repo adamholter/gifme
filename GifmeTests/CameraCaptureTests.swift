@@ -20,6 +20,24 @@ final class CameraCaptureTests: XCTestCase {
         XCTAssertEqual(hotkey.hidUsage, 0x69)
     }
 
+    func testEditShortcutRecognizesBothPlusKeys() {
+        XCTAssertTrue(HotkeyMonitor.isEditShortcut(
+            keyCode: 69,
+            eventFlags: [],
+            characters: "+"
+        ))
+        XCTAssertTrue(HotkeyMonitor.isEditShortcut(
+            keyCode: 24,
+            eventFlags: .maskShift,
+            characters: "+"
+        ))
+        XCTAssertFalse(HotkeyMonitor.isEditShortcut(
+            keyCode: 24,
+            eventFlags: [],
+            characters: "="
+        ))
+    }
+
     func testGIFDelayQuantizationDoesNotAccumulateRoundingDrift() {
         let timestamps = [0.0, 0.133, 0.266, 0.399].map {
             CMTime(seconds: $0, preferredTimescale: 1_000)

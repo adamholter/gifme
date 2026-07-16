@@ -10,6 +10,7 @@
 		11B7975BD3B6314FE2DBC2BD /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECCA8202C56868687881D6C7 /* CameraCapture.swift */; };
 		33CB9F322FF04A08562A290E /* CameraCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBFA8717FE3D87934775A6C /* CameraCaptureTests.swift */; };
 		5EEAF8DF21D850FB4FC64D3E /* GifmeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF0951D2F764375B43610759 /* GifmeApp.swift */; };
+		61D4D28B6E8B4B2A90A10001 /* GIFEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D4D28B6E8B4B2A90A10002 /* GIFEditing.swift */; };
 		68B1EBD8DF071E2D61EEE197 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C5301C6381569974E982F381 /* Assets.xcassets */; };
 		80D10B49ECD3217AC8F7B823 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D703E627BC4C854409C078EF /* ContentView.swift */; };
 		8AE62EF0401CCADADB2B77D7 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A810EAE336476FAF20EB6E7B /* CameraPreview.swift */; };
@@ -33,6 +34,7 @@
 		10CDD6B4F971B261B02CF67F /* Gifme.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Gifme.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		1BBFA8717FE3D87934775A6C /* CameraCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCaptureTests.swift; sourceTree = "<group>"; };
 		39D380B5D472DC74AF8A3923 /* MenuBarContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContent.swift; sourceTree = "<group>"; };
+		61D4D28B6E8B4B2A90A10002 /* GIFEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GIFEditing.swift; sourceTree = "<group>"; };
 		6307C8815A7C8BE180AEE643 /* HotkeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyMonitor.swift; sourceTree = "<group>"; };
 		74427C7E6E2C919953E0695B /* GifmeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GifmeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A810EAE336476FAF20EB6E7B /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPreview.swift; sourceTree = "<group>"; };
@@ -80,6 +82,7 @@
 				A810EAE336476FAF20EB6E7B /* CameraPreview.swift */,
 				D703E627BC4C854409C078EF /* ContentView.swift */,
 				AF0951D2F764375B43610759 /* GifmeApp.swift */,
+				61D4D28B6E8B4B2A90A10002 /* GIFEditing.swift */,
 				E3E06E3650FD14011BFD07BB /* Hotkey.swift */,
 				6307C8815A7C8BE180AEE643 /* HotkeyMonitor.swift */,
 				39D380B5D472DC74AF8A3923 /* MenuBarContent.swift */,
@@ -202,6 +205,7 @@
 				8AE62EF0401CCADADB2B77D7 /* CameraPreview.swift in Sources */,
 				80D10B49ECD3217AC8F7B823 /* ContentView.swift in Sources */,
 				5EEAF8DF21D850FB4FC64D3E /* GifmeApp.swift in Sources */,
+				61D4D28B6E8B4B2A90A10001 /* GIFEditing.swift in Sources */,
 				BA9FD693691A59CFCFC923EB /* Hotkey.swift in Sources */,
 				CFA7FEBBBCFB4D14E4315E2F /* HotkeyMonitor.swift in Sources */,
 				F6D4D45D252A2A063EEF65C2 /* MenuBarContent.swift in Sources */,
@@ -254,7 +258,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -268,7 +272,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -367,7 +371,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -387,7 +391,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

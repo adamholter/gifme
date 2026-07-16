@@ -13,6 +13,8 @@ Gifme is a small native macOS camera-to-GIF utility. Use a global keyboard short
 - Copies both GIF data and a file reference for broad paste compatibility.
 - Includes a raw HID fallback for F13-F24 keys on the Work Louder Creator Micro 2.
 - Runs from the menu bar with an optional Dock icon.
+- For ten seconds after recording, press `+` and describe any visual effect in plain language.
+- Uses a background Codex job (GPT-5.6 Sol, low reasoning, Fast Mode), with a click-to-pin preview and follow-up feedback.
 - Runs natively on Apple Silicon and Intel Macs.
 
 ## Install
@@ -22,6 +24,8 @@ Gifme is a small native macOS camera-to-GIF utility. Use a global keyboard short
 3. Allow Camera access when prompted.
 4. Set a shortcut, such as F14 or F24.
 5. Enable Gifme in **System Settings > Privacy & Security > Input Monitoring**.
+
+Prompted effects require the Codex CLI to be installed and signed in on the Mac running Gifme.
 
 The most recent GIF is also stored at `~/Library/Caches/dev.vogel.gifme/latest.gif`.
 

@@ -27,7 +27,7 @@ struct MenuBarContent: View {
         Button("Copy Last GIF") {
             model.copyLastGIFAgain()
         }
-        .disabled(model.lastGIFData == nil || model.isRecording || model.isEncoding)
+        .disabled(model.lastGIFData == nil || model.controlsAreDisabled)
 
         Toggle("Show in Dock", isOn: Binding(
             get: { model.showInDock },
@@ -46,6 +46,7 @@ struct MenuBarContent: View {
         switch model.activity {
         case .recording: return "record.circle.fill"
         case .encoding: return "wand.and.stars"
+        case .editing: return "sparkles"
         case .copied: return "checkmark.circle.fill"
         case .failed: return "exclamationmark.triangle.fill"
         case .idle: return "photo.stack"
