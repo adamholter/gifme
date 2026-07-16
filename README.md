@@ -25,7 +25,7 @@ Gifme is a small native macOS camera-to-GIF utility. Use a global keyboard short
 4. Set a shortcut, such as F14 or F24.
 5. Enable Gifme in **System Settings > Privacy & Security > Input Monitoring**.
 
-Prompted effects require the Codex CLI to be installed and signed in on the Mac running Gifme.
+Prompted effects require Codex or ChatGPT with an authenticated Codex CLI on the Mac running Gifme.
 
 The most recent GIF is also stored at `~/Library/Caches/dev.vogel.gifme/latest.gif`.
 

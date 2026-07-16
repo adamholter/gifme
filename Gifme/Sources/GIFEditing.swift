@@ -173,7 +173,10 @@ final class CodexGIFEditor {
         let candidates = [
             home.appendingPathComponent(".local/bin/codex"),
             URL(fileURLWithPath: "/opt/homebrew/bin/codex"),
-            URL(fileURLWithPath: "/usr/local/bin/codex")
+            URL(fileURLWithPath: "/usr/local/bin/codex"),
+            URL(fileURLWithPath: "/Applications/Codex.app/Contents/Resources/codex"),
+            URL(fileURLWithPath: "/Applications/ChatGPT.app/Contents/Resources/codex"),
+            home.appendingPathComponent(".codex/plugins/.plugin-appserver/codex")
         ]
         return candidates.first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
