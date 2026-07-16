@@ -23,7 +23,7 @@ Gifme is a small native macOS camera-to-GIF utility. Use a global keyboard short
 2. Open the DMG and drag Gifme to Applications.
 3. Allow Camera access when prompted.
 4. Set a shortcut, such as F14 or F24.
-5. Enable Gifme in **System Settings > Privacy & Security > Input Monitoring**.
+5. Start recording. Standard shortcuts use macOS's native global-hotkey API and do not require Input Monitoring. Gifme offers Input Monitoring only as a fallback if macOS cannot register an unusual key.
 
 Prompted effects require Codex or ChatGPT with an authenticated Codex CLI on the Mac running Gifme.
 

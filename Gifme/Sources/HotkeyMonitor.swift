@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import CoreGraphics
 import IOKit.hid
 
@@ -18,9 +19,18 @@ final class HotkeyMonitor {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var hidManager: IOHIDManager?
+    private var carbonHandler: EventHandlerRef?
+    private var recordingHotKey: EventHotKeyRef?
+    private var editHotKeys: [EventHotKeyRef] = []
     private var keyIsDown = false
 
+    private static let carbonSignature: OSType = 0x4749464D // GIFM
+    private static let recordingHotKeyID: UInt32 = 1
+    private static let keypadEditHotKeyID: UInt32 = 2
+    private static let keyboardEditHotKeyID: UInt32 = 3
+
     var isRunning: Bool {
+        if recordingHotKey != nil { return true }
         guard let eventTap else { return false }
         return CGEvent.tapIsEnabled(tap: eventTap)
     }
@@ -29,9 +39,16 @@ final class HotkeyMonitor {
     func start() -> Bool {
         stop()
 
-        guard CGPreflightListenEventAccess() else {
-            return false
+        let carbonStarted = startCarbonMonitor()
+        if !carbonStarted, CGPreflightListenEventAccess() {
+            startEventTap()
         }
+        startCreatorMicroMonitor()
+        return isRunning
+    }
+
+    private func startEventTap() {
+        guard eventTap == nil else { return }
 
         let eventMask = (1 << CGEventType.keyDown.rawValue)
             | (1 << CGEventType.keyUp.rawValue)
@@ -45,7 +62,7 @@ final class HotkeyMonitor {
             callback: hotkeyEventCallback,
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
-            return false
+            return
         }
 
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
@@ -54,8 +71,6 @@ final class HotkeyMonitor {
 
         self.eventTap = eventTap
         runLoopSource = source
-        startCreatorMicroMonitor()
-        return true
     }
 
     func stop() {
@@ -78,9 +93,71 @@ final class HotkeyMonitor {
             IOHIDManagerClose(hidManager, IOOptionBits(kIOHIDOptionsTypeNone))
         }
 
+        if let recordingHotKey {
+            UnregisterEventHotKey(recordingHotKey)
+        }
+        editHotKeys.forEach { _ = UnregisterEventHotKey($0) }
+        if let carbonHandler {
+            RemoveEventHandler(carbonHandler)
+        }
+
         runLoopSource = nil
         eventTap = nil
         hidManager = nil
+        recordingHotKey = nil
+        editHotKeys = []
+        carbonHandler = nil
+    }
+
+    func setEditHotKeysEnabled(_ isEnabled: Bool) {
+        if isEnabled {
+            guard carbonHandler != nil, editHotKeys.isEmpty else { return }
+            registerEditHotKey(keyCode: 69, modifiers: 0, id: Self.keypadEditHotKeyID)
+            registerEditHotKey(
+                keyCode: 24,
+                modifiers: UInt32(shiftKey),
+                id: Self.keyboardEditHotKeyID
+            )
+        } else {
+            editHotKeys.forEach { _ = UnregisterEventHotKey($0) }
+            editHotKeys = []
+        }
+    }
+
+    fileprivate func handleCarbonHotKey(event: EventRef) -> OSStatus {
+        guard !isPaused else { return noErr }
+        var hotKeyID = EventHotKeyID()
+        let status = GetEventParameter(
+            event,
+            EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID),
+            nil,
+            MemoryLayout<EventHotKeyID>.size,
+            nil,
+            &hotKeyID
+        )
+        guard status == noErr, hotKeyID.signature == Self.carbonSignature else {
+            return status
+        }
+
+        let eventKind = GetEventKind(event)
+        switch hotKeyID.id {
+        case Self.recordingHotKeyID:
+            if eventKind == UInt32(kEventHotKeyPressed), !keyIsDown {
+                keyIsDown = true
+                onKeyDown?()
+            } else if eventKind == UInt32(kEventHotKeyReleased), keyIsDown {
+                keyIsDown = false
+                onKeyUp?()
+            }
+        case Self.keypadEditHotKeyID, Self.keyboardEditHotKeyID:
+            if eventKind == UInt32(kEventHotKeyPressed) {
+                _ = onEditRequested?()
+            }
+        default:
+            break
+        }
+        return noErr
     }
 
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -208,6 +285,84 @@ final class HotkeyMonitor {
         hidManager = manager
     }
 
+    private func startCarbonMonitor() -> Bool {
+        let eventTypes = [
+            EventTypeSpec(
+                eventClass: OSType(kEventClassKeyboard),
+                eventKind: UInt32(kEventHotKeyPressed)
+            ),
+            EventTypeSpec(
+                eventClass: OSType(kEventClassKeyboard),
+                eventKind: UInt32(kEventHotKeyReleased)
+            )
+        ]
+        let handlerStatus = eventTypes.withUnsafeBufferPointer { buffer in
+            InstallEventHandler(
+                GetApplicationEventTarget(),
+                carbonHotKeyHandler,
+                buffer.count,
+                buffer.baseAddress,
+                Unmanaged.passUnretained(self).toOpaque(),
+                &carbonHandler
+            )
+        }
+        guard handlerStatus == noErr else { return false }
+
+        if let hotkey {
+            var reference: EventHotKeyRef?
+            let identifier = EventHotKeyID(
+                signature: Self.carbonSignature,
+                id: Self.recordingHotKeyID
+            )
+            let registrationStatus = RegisterEventHotKey(
+                UInt32(hotkey.keyCode),
+                Self.carbonModifiers(for: hotkey),
+                identifier,
+                GetApplicationEventTarget(),
+                0,
+                &reference
+            )
+            if registrationStatus == noErr {
+                recordingHotKey = reference
+            }
+        }
+
+        return recordingHotKey != nil
+    }
+
+    private func registerEditHotKey(keyCode: UInt32, modifiers: UInt32, id: UInt32) {
+        if let hotkey,
+           UInt32(hotkey.keyCode) == keyCode,
+           Self.carbonModifiers(for: hotkey) == modifiers {
+            return
+        }
+
+        var reference: EventHotKeyRef?
+        let identifier = EventHotKeyID(signature: Self.carbonSignature, id: id)
+        guard RegisterEventHotKey(
+            keyCode,
+            modifiers,
+            identifier,
+            GetApplicationEventTarget(),
+            0,
+            &reference
+        ) == noErr,
+        let reference else {
+            return
+        }
+        editHotKeys.append(reference)
+    }
+
+    private static func carbonModifiers(for hotkey: Hotkey) -> UInt32 {
+        let flags = NSEvent.ModifierFlags(rawValue: hotkey.modifiers)
+        var modifiers: UInt32 = 0
+        if flags.contains(.command) { modifiers |= UInt32(cmdKey) }
+        if flags.contains(.option) { modifiers |= UInt32(optionKey) }
+        if flags.contains(.control) { modifiers |= UInt32(controlKey) }
+        if flags.contains(.shift) { modifiers |= UInt32(shiftKey) }
+        return modifiers
+    }
+
     private func releaseIfNeeded() {
         guard keyIsDown else { return }
         keyIsDown = false
@@ -242,4 +397,14 @@ private func hotkeyHIDValueCallback(
     guard result == kIOReturnSuccess, let context else { return }
     let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(context).takeUnretainedValue()
     monitor.handleHIDValue(value)
+}
+
+private func carbonHotKeyHandler(
+    nextHandler: EventHandlerCallRef?,
+    event: EventRef?,
+    userData: UnsafeMutableRawPointer?
+) -> OSStatus {
+    guard let event, let userData else { return OSStatus(eventNotHandledErr) }
+    let monitor = Unmanaged<HotkeyMonitor>.fromOpaque(userData).takeUnretainedValue()
+    return monitor.handleCarbonHotKey(event: event)
 }

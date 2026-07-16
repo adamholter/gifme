@@ -348,6 +348,8 @@ final class AppModel: ObservableObject {
               Date() <= editWindowExpiresAt else {
             return false
         }
+        hotkeyMonitor.setEditHotKeysEnabled(false)
+        self.editWindowExpiresAt = nil
         gifEditorPanel.presentPrompt(sourceData: lastGIFData)
         return true
     }
@@ -436,6 +438,7 @@ final class AppModel: ObservableObject {
         guard !isEncoding, !isRecording else { return }
 
         editWindowExpiresAt = nil
+        hotkeyMonitor.setEditHotKeysEnabled(false)
         activity = .recording
         recordingStartedAt = Date()
         cameraCapture.startRecording(cameraID: selectedCameraID) { [weak self] result in
@@ -484,6 +487,7 @@ final class AppModel: ObservableObject {
             lastGIFFrameCount = gif.frameCount
             lastGIFDuration = gif.duration
             editWindowExpiresAt = nil
+            hotkeyMonitor.setEditHotKeysEnabled(false)
             activity = .copied(
                 bytes: gif.data.count,
                 frames: gif.frameCount,
@@ -497,9 +501,11 @@ final class AppModel: ObservableObject {
     private func openEditWindow() {
         let expiration = Date().addingTimeInterval(Self.editWindowDuration)
         editWindowExpiresAt = expiration
+        hotkeyMonitor.setEditHotKeysEnabled(true)
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.editWindowDuration) { [weak self] in
             guard self?.editWindowExpiresAt == expiration else { return }
             self?.editWindowExpiresAt = nil
+            self?.hotkeyMonitor.setEditHotKeysEnabled(false)
         }
     }
 
@@ -518,7 +524,7 @@ final class AppModel: ObservableObject {
     private func refreshPermissions() {
         let previousCameraAuthorization = cameraAuthorization
         cameraAuthorization = AVCaptureDevice.authorizationStatus(for: .video)
-        hasInputAccess = CGPreflightListenEventAccess()
+        hasInputAccess = hotkeyMonitor.isRunning || CGPreflightListenEventAccess()
 
         if cameraAuthorization != .authorized {
             cameraIsReady = false
@@ -526,9 +532,11 @@ final class AppModel: ObservableObject {
             refreshCameras()
         }
 
-        if hasInputAccess, hotkey != nil {
+        if hotkey != nil {
             if !hotkeyMonitor.isRunning {
                 hasInputAccess = hotkeyMonitor.start()
+            } else {
+                hasInputAccess = true
             }
         } else {
             hotkeyMonitor.stop()
